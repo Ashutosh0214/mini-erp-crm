@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+}
+enum Role {
+  Admin
+  Sales
+  Warehouse
+  Accounts
+}
+enum CustomerType {
+  Retail
+  Wholesale
+  Distributor
+}
+enum CustomerStatus {
+  Lead
+  Active
+  Inactive
+}
+enum MovementType {
+  IN
+  OUT
+}
+enum ChallanStatus {
+  Draft
+  Confirmed
+  Cancelled
+}
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  passwordHash String
+  role Role
+  movements StockMovement[]
+  challans Challan[]
+  followups FollowUp[]
+}
+model Customer {
+  id String @id @default(uuid())
+  customerName String
+  mobile String
+  email String
+  businessName String
+  gstNumber String?
+  customerType CustomerType
+  address String
+  status CustomerStatus @default(Lead)
+  followUpDate DateTime?
+  notes String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  followups FollowUp[]
+  challans Challan[]
+  @@index([customerName])
+  @@index([createdAt(sort: Desc), id])
+}
+model FollowUp {
+  id String @id @default(uuid())
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id])
+  notes String
+  followUpDate DateTime?
+  createdBy String
+  creator User @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+  @@index([customerId, createdAt])
+}
+model Product {
+  id String @id @default(uuid())
+  productName String
+  sku String @unique
+  category String
+  unitPrice Decimal @db.Decimal(12, 2)
+  currentStock Int @default(0)
+  minimumStock Int @default(0)
+  warehouseLocation String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  movements StockMovement[]
+  items ChallanItem[]
+  @@index([createdAt(sort: Desc), id])
+}
+model StockMovement {
+  id String @id @default(uuid())
+  productId String
+  product Product @relation(fields: [productId], references: [id])
+  quantity Int
+  movementType MovementType
+  reason String
+  createdBy String
+  creator User @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+  @@index([productId, createdAt(sort: Desc), id])
+  @@index([createdAt(sort: Desc), id])
+}
+model ChallanCounter {
+  year Int @id
+  value Int
+}
+model Challan {
+  id String @id @default(uuid())
+  challanNumber String @unique
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id])
+  totalQuantity Int
+  status ChallanStatus @default(Draft)
+  createdBy String
+  creator User @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+  items ChallanItem[]
+  @@index([createdAt(sort: Desc), id])
+}
+model ChallanItem {
+  id String @id @default(uuid())
+  challanId String
+  challan Challan @relation(fields: [challanId], references: [id])
+  productId String
+  product Product @relation(fields: [productId], references: [id])
+  productNameSnapshot String
+  skuSnapshot String
+  unitPriceSnapshot Decimal @db.Decimal(12, 2)
+  quantity Int
+  @@unique([challanId, productId])
+}
