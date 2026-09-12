@@ -5,12 +5,12 @@ const TOKEN = 'erp_token';
 const USER = 'erp_user';
 export const session = {
   token: () => localStorage.getItem(TOKEN),
-  user: (): User | null => { try { const u = JSON.parse(localStorage.getItem(USER) ?? 'null'); return u && typeof u.id === 'string' && typeof u.email === 'string' && ['Admin','Sales','Warehouse','Accounts'].includes(u.role) ? u : null; } catch { return null; } },
+  user: (): User | null => { try { const u = JSON.parse(localStorage.getItem(USER) ?? 'null'); return u && typeof u.id === 'string' && typeof u.email === 'string' && ['Admin','Operations','Sales','Warehouse','Accounts'].includes(u.role) ? u : null; } catch { return null; } },
   save: (token: string, user: User) => { clearReadCache(); localStorage.setItem(TOKEN, token); localStorage.setItem(USER, JSON.stringify(user)); },
   clear: () => { clearReadCache(); localStorage.removeItem(TOKEN); localStorage.removeItem(USER); },
 };
 window.addEventListener('storage', event => { if (event.key === TOKEN || event.key === USER || event.key === null) clearReadCache(); });
-export const api = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api', timeout: 30000 });
+export const api = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || '/api', timeout: 30000 });
 const requestStarts = new WeakMap<InternalAxiosRequestConfig, number>();
 function logSlowRequest(config?: InternalAxiosRequestConfig) {
   if (!import.meta.env.DEV || !config) return;
@@ -33,6 +33,7 @@ api.interceptors.response.use(response => {
 });
 export function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
+    if (error.response?.status === 403) return 'You do not have permission to perform this operation.';
     const body = error.response?.data;
     if (Array.isArray(body?.errors)) return body.errors.map((e: { path?: string[]; message: string }) => `${e.path?.join('.') || 'Input'}: ${e.message}`).join(' · ');
     return body?.message || (error.code === 'ECONNABORTED' ? 'The request timed out. Please try again.' : 'Unable to reach the server. Check your connection and try again.');

@@ -16,6 +16,10 @@ const operations = allow('Operations', 'Warehouse');
 const readers = allow('Operations', 'Warehouse', 'Sales');
 const sort = [{ createdAt: 'desc' as const }, { id: 'asc' as const }];
 const pageResult = (data: unknown[], total: number, page: number, limit: number) => ({ data, total, page, limit, totalPages: Math.ceil(total / limit) });
+r.get('/work-order-assignees', operations, async (_req, res) => {
+  // Only the fields needed by the assignment picker; never expose password hashes.
+  res.json(await prisma.user.findMany({ where: { role: { in: ['Admin', 'Operations', 'Warehouse'] } }, select: { id: true, email: true, role: true }, orderBy: { email: 'asc' } }));
+});
 r.get('/locations', readers, async (_req, res) => { res.json(await prisma.location.findMany({ orderBy: { name: 'asc' } })); });
 r.post('/inventory/movements', operations, async (req, res) => {
   const input = z.object({ productId: id, locationId: id, batch: text, quantity, type: z.enum(['IN', 'OUT']), reason: z.string().trim().min(1).max(2000), idempotencyKey: text }).strict().parse(req.body);
