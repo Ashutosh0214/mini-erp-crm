@@ -6,5 +6,8 @@
     "module": "preserve",
     "moduleResolution": "bundler"
   },
-  "include": ["tests/**/*.ts"]
+  "include": [
+    "tests/**/*.ts",
+    "scripts/**/*.ts"
+  ]
 }

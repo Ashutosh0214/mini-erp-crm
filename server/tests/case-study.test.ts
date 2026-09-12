@@ -38,7 +38,9 @@ test('Case Study 2 database and HTTP integration', { timeout: 120000 }, async t 
     await new Promise<void>(resolve => probe.listen(0, '127.0.0.1', resolve));
     const port = (probe.address() as { port: number }).port;
     await new Promise<void>(resolve => probe.close(() => resolve()));
-    const cluster = new EmbeddedPostgres({ databaseDir: join(directory, 'data'), port, user: 'postgres', password: 'test-only-password', persistent: true, postgresFlags: ['-h', '127.0.0.1'], onLog: () => {}, onError: () => {} });
+    // Synchronous disk I/O avoids detached PG18 I/O workers after Windows teardown.
+    // Database sessions, row locking and transactional concurrency remain enabled.
+    const cluster = new EmbeddedPostgres({ databaseDir: join(directory, 'data'), port, user: 'postgres', password: 'test-only-password', persistent: true, postgresFlags: ['-h', '127.0.0.1', '-c', 'io_method=sync'], onLog: () => {}, onError: () => {} });
     await cluster.initialise();
     await cluster.start();
     process.env.DATABASE_URL = `postgresql://postgres:test-only-password@127.0.0.1:${port}/postgres`;
@@ -146,6 +148,14 @@ test('Case Study 2 database and HTTP integration', { timeout: 120000 }, async t 
       assert.equal((await request('GET', '/orders', undefined, 'Accounts')).status, 403);
       assert.equal((await request('GET', '/inventory', undefined, '')).status, 401);
       assert.equal((await request('GET', '/transfers', undefined, 'Warehouse')).status, 200);
+    });
+    await t.test('assignee lookup exposes only eligible users and safe public fields', async () => {
+      const response = await request('GET', '/work-order-assignees', undefined, 'Admin');
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.map((u: { role: string }) => u.role).sort(), ['Admin', 'Operations', 'Warehouse']);
+      for (const user of response.body) assert.deepEqual(Object.keys(user).sort(), ['email', 'id', 'role']);
+      assert.equal((await request('GET', '/work-order-assignees', undefined, 'Sales')).status, 403);
+      assert.equal((await request('GET', '/work-order-assignees', undefined, '')).status, 401);
     });
     await t.test('concurrent reservations of 80 and 50 against 100 cannot both succeed', async () => {
       const f = await fixture();

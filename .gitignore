@@ -21,3 +21,7 @@ coverage/
 .codex/
 .vercel/
 .DS_Store
+
+# Browser test artifacts.
+client/test-results/
+client/playwright-report/
