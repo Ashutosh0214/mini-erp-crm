@@ -1,0 +1,661 @@
+{
+  "info": {
+    "name": "Mini Operations ERP — Case Study 2",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run logins, locations and inventory first to populate IDs. Skip Adjust Inventory during the baseline demo. Keep idempotency keys for retries; change for new logical requests. No real credentials/tokens are stored."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "operationsToken",
+      "value": ""
+    },
+    {
+      "key": "salesToken",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "ranchiId",
+      "value": ""
+    },
+    {
+      "key": "kolkataId",
+      "value": ""
+    },
+    {
+      "key": "operationsId",
+      "value": ""
+    },
+    {
+      "key": "inventoryId",
+      "value": ""
+    },
+    {
+      "key": "workOrderId",
+      "value": ""
+    },
+    {
+      "key": "transferId",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "adminId",
+      "value": ""
+    },
+    {
+      "key": "salesId",
+      "value": ""
+    },
+    {
+      "key": "batch",
+      "value": "WM-BATCH-001"
+    },
+    {
+      "key": "orderKey",
+      "value": "demo-reservation-001"
+    },
+    {
+      "key": "adjustmentKey",
+      "value": "demo-adjustment-001"
+    }
+  ],
+  "item": [
+    {
+      "name": "Login Admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@erp.com\",\n  \"password\": \"Admin@123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Allowed: Public. 401: invalid credentials; 400: invalid payload."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set('adminToken', data.token); pm.collectionVariables.set('adminId', data.user.id); }"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Login Operations",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"operations@erp.com\",\n  \"password\": \"Operations@123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Allowed: Public. 401: invalid credentials; 400: invalid payload."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set('operationsToken', data.token); pm.collectionVariables.set('operationsId', data.user.id); }"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Login Sales",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"sales@erp.com\",\n  \"password\": \"Sales@123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Allowed: Public. 401: invalid credentials; 400: invalid payload."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set('salesToken', data.token); pm.collectionVariables.set('salesId', data.user.id); }"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Get Locations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/locations",
+        "description": "Allowed: Admin, Operations, Warehouse, Sales. Returns an array, not a paginated object."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const rows = pm.response.json(); for (const [name,key] of [['Ranchi Warehouse','ranchiId'],['Kolkata Warehouse','kolkataId']]) { const row=rows.find(r=>r.name===name); if(row) pm.collectionVariables.set(key,row.id); }"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Get Products",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/products?limit=100",
+        "description": "Allowed: Any authenticated role. Existing product catalog. Use productId from the result."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Inventory",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/inventory?limit=100",
+        "description": "Allowed: Admin, Operations, Warehouse, Sales. Optional productId/locationId filters; page/limit supported. availableQuantity is calculated by the server."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const rows=pm.response.json().data; const row=rows.find(i=>i.product.sku==='WM-001' && i.location.name==='Ranchi Warehouse' && i.batch==='WM-BATCH-001'); if(row){pm.collectionVariables.set('inventoryId',row.id);pm.collectionVariables.set('productId',row.productId);pm.collectionVariables.set('batch',row.batch);}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Adjust Inventory",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/inventory/movements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"locationId\": \"{{ranchiId}}\",\n  \"batch\": \"{{batch}}\",\n  \"quantity\": 10,\n  \"type\": \"IN\",\n  \"reason\": \"Supplier receipt\",\n  \"idempotencyKey\": \"{{adjustmentKey}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Allowed: Admin, Operations, Warehouse. 201. type IN or OUT. IN creates a missing bucket; OUT requires one. 409: insufficient available stock or reused key. Optional demo; skip to keep baseline stock unchanged."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Work Order Assignees",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/work-order-assignees",
+        "description": "Allowed: Admin, Operations, Warehouse. Eligible Admin/Operations/Warehouse only; passwordHash is never returned."
+      },
+      "response": []
+    },
+    {
+      "name": "Create Work Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/work-orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"locationId\": \"{{ranchiId}}\",\n  \"productId\": \"{{productId}}\",\n  \"requiredQuantity\": 130,\n  \"assignedUserId\": \"{{operationsId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Allowed: Admin. 201. Quantity > 0; assignee must be eligible. 400: unsuitable assignee. 404: missing user/product/location."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===201) pm.collectionVariables.set('workOrderId',pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Get Work Orders",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/work-orders",
+        "description": "Allowed: Admin, Operations, Warehouse. page/limit supported. Includes current availableQuantity and shortageQuantity."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Work Order",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/work-orders/{{workOrderId}}",
+        "description": "Allowed: Admin, Operations, Warehouse. "
+      },
+      "response": []
+    },
+    {
+      "name": "Update Work Order Status",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/work-orders/{{workOrderId}}/status",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Allowed: Admin or assigned Operations/Warehouse user. Only ASSIGNED → IN_PROGRESS → COMPLETED. 409: invalid/repeated transition. 403: another user is assigned."
+      },
+      "response": []
+    },
+    {
+      "name": "Create Transfer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/transfers",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sourceLocationId\": \"{{kolkataId}}\",\n  \"destinationLocationId\": \"{{ranchiId}}\",\n  \"productId\": \"{{productId}}\",\n  \"batch\": \"{{batch}}\",\n  \"quantity\": 30\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Allowed: Admin, Operations, Warehouse. 201. Source and destination must differ. REQUESTED changes no stock."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===201) pm.collectionVariables.set('transferId',pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Get Transfers",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/transfers",
+        "description": "Allowed: Admin, Operations, Warehouse. page/limit supported."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Transfer",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/transfers/{{transferId}}",
+        "description": "Allowed: Admin, Operations, Warehouse. "
+      },
+      "response": []
+    },
+    {
+      "name": "Dispatch Transfer",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/transfers/{{transferId}}/dispatch",
+        "description": "Allowed: Admin, Operations, Warehouse. Source physical decreases; destination unchanged. 409: insufficient source availability or state is not REQUESTED."
+      },
+      "response": []
+    },
+    {
+      "name": "Receive Transfer",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{operationsToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/transfers/{{transferId}}/receive",
+        "description": "Allowed: Admin, Operations, Warehouse. Destination physical increases once. 409: state is not DISPATCHED, including duplicate receipt."
+      },
+      "response": []
+    },
+    {
+      "name": "Create Customer Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{salesToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idempotencyKey\": \"{{orderKey}}\",\n  \"items\": [\n    {\n      \"inventoryId\": \"{{inventoryId}}\",\n      \"quantity\": 60\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Allowed: Admin, Sales. 201. 1–100 distinct inventory buckets; each quantity > 0. Product/location/batch snapshots come from the server. 409: insufficient stock or reused order key. Reserved increases; physical stays unchanged."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if(pm.response.code===201) pm.collectionVariables.set('orderId',pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Get Customer Orders",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{salesToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/orders",
+        "description": "Allowed: Admin, Sales. page/limit supported; includes items."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Customer Order",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{salesToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/orders/{{orderId}}",
+        "description": "Allowed: Admin, Sales. "
+      },
+      "response": []
+    }
+  ]
+}

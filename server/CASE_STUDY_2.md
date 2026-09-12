@@ -1,10 +1,10 @@
 # Case Study 2 backend upgrade
 
-This upgrade stays on `case-study-2-upgrade`. No frontend screens, deployment configuration, production environment files, or existing migrations were changed. Nothing was pushed.
+This upgrade stays on `case-study-2-upgrade`. The backend preserves deployment configuration, production environment files, and existing migrations. The frontend integration is now complete; see the root README. Nothing was pushed.
 
 ## Reused code and models
 
-The existing Express app, Prisma/PostgreSQL connection and adapter, JWT authentication (including checking the user's current database role), `allow` RBAC middleware, Zod validators, HTTP errors, pagination, Product/category master data, StockMovement history, customer CRM and challans remain in use. Existing React/Axios/cache/layout code is unchanged.
+The existing Express app, Prisma/PostgreSQL connection and adapter, JWT authentication (including checking the user's current database role), `allow` RBAC middleware, Zod validators, HTTP errors, pagination, Product/category master data, StockMovement history, customer CRM and challans remain in use. The completed frontend reuses React/Axios/cache/layout code.
 
 New models: Location, Inventory, InventoryTransaction, WorkOrder, InternalTransfer, CustomerOrder and CustomerOrderItem. Product gains inventory/work-order/transfer relations. User gains creator/assignee relations. StockMovement gains an optional unique idempotency key. `Product.currentStock` is a **compatibility cache of total physical inventory**, synchronized in the same transaction as inventory changes; it is not the Case Study 2 source of truth.
 
@@ -92,7 +92,7 @@ Orders require an idempotencyKey; retrying it returns 409 without reserving agai
 
 Legacy product creation/opening stock and IN movements use batch LEGACY at `warehouseLocation`; OUT movements and challan confirmations allocate available stock across buckets in stable ID order. They cannot consume customer-reserved stock. Product currentStock edits are interpreted as changes to total physical stock and applied through Inventory. Changing warehouseLocation edits the legacy default receipt location; it does not relocate existing inventory. Use transfers for relocation.
 
-Old screens still show total physical stock under their existing stock labels; some previously called it available stock. The new `/api/inventory` response is the correct source for availability. Backend validation protects reservations even if a legacy screen overstates availability. The unmodified frontend role type/session allowlist does not yet recognize Operations; use Admin or existing Warehouse accounts in that UI until the frontend phase adds Operations support. The Operations account works through backend authentication and APIs now. No frontend screens or files were changed in this backend-only phase.
+Legacy screens show total physical stock under physical-stock labels. The new Inventory screen uses the backend availableQuantity. Operations is recognized by the frontend session, navigation and route guards; Warehouse remains an operational compatibility role. The backend remains authoritative for permissions.
 
 All inventory writers must use the shared transactional helpers. Product.currentStock should not be edited directly in SQL; it is a cached compatibility total. Existing CRM/challan routes remain available. No automatic link between an order reservation and a challan is introduced.
 
