@@ -8,6 +8,7 @@ enum Role {
   Admin
   Sales
   Warehouse
+  Operations
   Accounts
 }
 enum CustomerType {
@@ -37,6 +38,11 @@ model User {
   movements StockMovement[]
   challans Challan[]
   followups FollowUp[]
+  assignedWorkOrders WorkOrder[] @relation("Assignee")
+  createdWorkOrders WorkOrder[] @relation("WorkOrderCreator")
+  transfers InternalTransfer[]
+  orders CustomerOrder[]
+  transactions InventoryTransaction[]
 }
 model Customer {
   id String @id @default(uuid())
@@ -74,6 +80,7 @@ model Product {
   sku String @unique
   category String
   unitPrice Decimal @db.Decimal(12, 2)
+  /// Compatibility cache of total physical inventory; Inventory is authoritative.
   currentStock Int @default(0)
   minimumStock Int @default(0)
   warehouseLocation String
@@ -81,10 +88,14 @@ model Product {
   updatedAt DateTime @updatedAt
   movements StockMovement[]
   items ChallanItem[]
+  inventory Inventory[]
+  workOrders WorkOrder[]
+  transfers InternalTransfer[]
   @@index([createdAt(sort: Desc), id])
 }
 model StockMovement {
   id String @id @default(uuid())
+  idempotencyKey String? @unique
   productId String
   product Product @relation(fields: [productId], references: [id])
   quantity Int
@@ -124,4 +135,130 @@ model ChallanItem {
   unitPriceSnapshot Decimal @db.Decimal(12, 2)
   quantity Int
   @@unique([challanId, productId])
+}
+
+
+enum WorkOrderStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+}
+enum TransferStatus {
+  REQUESTED
+  DISPATCHED
+  RECEIVED
+}
+enum OrderStatus {
+  RESERVED
+}
+enum InventoryTransactionType {
+  IN
+  OUT
+  RESERVE
+}
+model Location {
+  id String @id @default(uuid())
+  name String @unique
+  code String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  inventory Inventory[]
+  workOrders WorkOrder[]
+  outgoing InternalTransfer[] @relation("Source")
+  incoming InternalTransfer[] @relation("Destination")
+}
+model Inventory {
+  id String @id @default(uuid())
+  productId String
+  product Product @relation(fields: [productId], references: [id])
+  locationId String
+  location Location @relation(fields: [locationId], references: [id])
+  batch String
+  physicalQuantity Int @default(0)
+  reservedQuantity Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  transactions InventoryTransaction[]
+  orderItems CustomerOrderItem[]
+  @@unique([productId, locationId, batch])
+  @@index([locationId, productId])
+}
+model InventoryTransaction {
+  id String @id @default(uuid())
+  inventoryId String
+  inventory Inventory @relation(fields: [inventoryId], references: [id])
+  quantity Int
+  type InventoryTransactionType
+  reason String
+  referenceType String
+  referenceId String
+  idempotencyKey String @unique
+  createdBy String
+  creator User @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+  @@unique([referenceType, referenceId, inventoryId, type])
+  @@index([inventoryId, createdAt])
+}
+model WorkOrder {
+  id String @id @default(uuid())
+  workOrderNumber String @unique
+  locationId String
+  location Location @relation(fields: [locationId], references: [id])
+  productId String
+  product Product @relation(fields: [productId], references: [id])
+  requiredQuantity Int
+  assignedUserId String
+  assignedUser User @relation("Assignee", fields: [assignedUserId], references: [id])
+  status WorkOrderStatus @default(ASSIGNED)
+  createdBy String
+  creator User @relation("WorkOrderCreator", fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([createdAt(sort: Desc), id])
+  @@index([assignedUserId, status])
+}
+model InternalTransfer {
+  id String @id @default(uuid())
+  transferNumber String @unique
+  sourceLocationId String
+  sourceLocation Location @relation("Source", fields: [sourceLocationId], references: [id])
+  destinationLocationId String
+  destinationLocation Location @relation("Destination", fields: [destinationLocationId], references: [id])
+  productId String
+  product Product @relation(fields: [productId], references: [id])
+  batch String
+  quantity Int
+  status TransferStatus @default(REQUESTED)
+  createdBy String
+  creator User @relation(fields: [createdBy], references: [id])
+  dispatchedAt DateTime?
+  receivedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([createdAt(sort: Desc), id])
+}
+model CustomerOrder {
+  id String @id @default(uuid())
+  orderNumber String @unique
+  idempotencyKey String @unique
+  createdBy String
+  creator User @relation(fields: [createdBy], references: [id])
+  status OrderStatus @default(RESERVED)
+  items CustomerOrderItem[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([createdAt(sort: Desc), id])
+}
+model CustomerOrderItem {
+  id String @id @default(uuid())
+  orderId String
+  order CustomerOrder @relation(fields: [orderId], references: [id])
+  inventoryId String
+  inventory Inventory @relation(fields: [inventoryId], references: [id])
+  // Immutable bucket snapshots, populated from inventory by the server.
+  productId String
+  locationId String
+  batch String
+  quantity Int
+  @@unique([orderId, inventoryId])
 }

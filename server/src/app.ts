@@ -7,6 +7,7 @@ import { prisma } from './db';
 import { authenticate, allow, errorHandler, HttpError, jwtSecret } from './middleware';
 import { customerInput, customerUpdateInput, followupInput, productInput, productUpdateInput, movementInput, challanInput, pagination, id } from './validation';
 import { lockProduct, moveStock } from './inventory';
+import { caseStudyRouter } from './case-study';
 export const app = express();
 if (process.env.NODE_ENV === 'development') {
   app.use('/api', (req, res, next) => {
@@ -26,6 +27,7 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ token, user: { id: user.id, email: user.email, role: user.role } });
 });
 app.use('/api', authenticate);
+app.use('/api', caseStudyRouter);
 app.post('/api/customers', allow('Sales'), async (req, res) => { res.status(201).json(await prisma.customer.create({ data: customerInput.parse(req.body) })); });
 app.get('/api/customers', async (req, res) => {
   const { page, limit, search } = pagination.parse(req.query);
@@ -47,9 +49,9 @@ app.post('/api/customers/:id/followups', allow('Sales'), async (req, res) => {
 app.post('/api/products', allow('Warehouse'), async (req, res) => {
   const data = productInput.parse(req.body);
   const product = await prisma.$transaction(async tx => {
-    const product = await tx.product.create({ data });
-    if (data.currentStock > 0) await tx.stockMovement.create({ data: { productId: product.id, quantity: data.currentStock, movementType: 'IN', reason: 'Opening stock', createdBy: req.user.id } });
-    return product;
+    const product = await tx.product.create({ data: { ...data, currentStock: 0 } });
+    if (data.currentStock > 0) await moveStock(tx, { productId: product.id, quantity: data.currentStock, movementType: 'IN', reason: 'Opening stock', createdBy: req.user.id });
+    return tx.product.findUniqueOrThrow({ where: { id: product.id } });
   });
   res.status(201).json(product);
 });
@@ -79,7 +81,8 @@ app.get('/api/stock-movements', async (req, res) => {
 });
 app.post('/api/stock-movements', allow('Warehouse'), async (req, res) => {
   const data = movementInput.parse(req.body);
-  res.status(201).json(await prisma.$transaction(tx => moveStock(tx, { ...data, createdBy: req.user.id })));
+  const idempotencyKey = z.string().trim().min(1).max(255).optional().parse(req.get('Idempotency-Key'));
+  res.status(201).json(await prisma.$transaction(tx => moveStock(tx, { ...data, idempotencyKey, createdBy: req.user.id })));
 });
 app.post('/api/challans', allow('Sales'), async (req, res) => {
   const input = challanInput.parse(req.body);

@@ -20,7 +20,7 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   next();
 };
 export const allow = (...roles: Role[]): RequestHandler => (req, _res, next) => {
-  if (req.user.role !== 'Admin' && !roles.includes(req.user.role)) throw new HttpError(403, 'Insufficient permissions');
+  if (req.user.role !== 'Admin' && !roles.includes(req.user.role) && !(req.user.role === 'Operations' && roles.includes('Warehouse'))) throw new HttpError(403, 'Insufficient permissions');
   next();
 };
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {

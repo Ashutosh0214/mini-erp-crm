@@ -86,3 +86,7 @@ To measure, run npm run dev and compare the endpoint timing logs across repeated
 Client reads retain stale data during refresh, including refresh failures, and keep error messages visible. Record edit forms opt out so background defaults cannot overwrite or mismatch edits. All writes still clear the read cache before and after the request (including failures); this deliberately covers related customer/challan/product/inventory/dashboard views. Login/logout and cross-tab session changes clear all cached data. Only same-resource mounted content is preserved during a reload; page/record/user keys remain isolated.
 
 Login prefetches only the dashboard customer-count page and five recent challans. A loaded dashboard prefetches the first ten customers and products; all prefetches share existing request/resource keys, never block navigation, and do not fetch further pages. No component-wide memoization was added without profiling evidence; inventory already uses a memoized product lookup.
+
+## Case Study 2 backend upgrade
+
+See [CASE_STUDY_2.md](CASE_STUDY_2.md) for the inventory migration, API payloads, Operations role, transactional transfer/reservation rules, native PostgreSQL tests, legacy compatibility details and setup commands.
