@@ -45,15 +45,30 @@ export function get<T>(path: string, config: Pick<AxiosRequestConfig, 'params'> 
   const params = Object.entries(config.params ?? {}).sort(([a], [b]) => a.localeCompare(b));
   return cachedRead(JSON.stringify(['get', session.token(), path, params]), () => api.get<T>(path, config));
 }
+// Cache the validated JSON body, consistently for fresh and cached page reads.
+export function getPage<T>(path: string, config: Pick<AxiosRequestConfig, 'params'> = {}): Promise<Page<T>> {
+  const params = Object.entries(config.params ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  return cachedRead(JSON.stringify(['page', session.token(), path, params]), async () => {
+    const { data: body } = await get<unknown>(path, config);
+    if (!body || typeof body !== 'object' || !('data' in body) || !Array.isArray(body.data)
+      || !('total' in body) || !Number.isInteger(body.total) || Number(body.total) < 0
+      || !('page' in body) || !Number.isInteger(body.page) || Number(body.page) < 1
+      || !('limit' in body) || !Number.isInteger(body.limit) || Number(body.limit) < 1
+      || !('totalPages' in body) || !Number.isInteger(body.totalPages) || Number(body.totalPages) < 0) {
+      throw new Error(`Invalid paginated response from ${path}. Expected JSON with a data array and pagination metadata. Check the API URL or development proxy.`);
+    }
+    return body as Page<T>;
+  });
+}
 // Read all pages for selectors and exact low-stock counts, not just the first 100 records.
 export async function all<T>(path: string): Promise<T[]> {
-  const first = (await get<Page<T>>(path, { params: { page: 1, limit: 100 } })).data;
+  const first = await getPage<T>(path, { params: { page: 1, limit: 100 } });
   const rows = [...first.data];
   // Bound concurrency so large catalogs do not flood the API/database pool.
   for (let start = 2; start <= first.totalPages; start += 4) {
     const pages = await Promise.all(Array.from({ length: Math.min(4, first.totalPages - start + 1) }, (_, i) =>
-      get<Page<T>>(path, { params: { page: start + i, limit: 100 } })));
-    for (const page of pages) rows.push(...page.data.data);
+      getPage<T>(path, { params: { page: start + i, limit: 100 } })));
+    for (const page of pages) rows.push(...page.data);
   }
   return rows;
 }
