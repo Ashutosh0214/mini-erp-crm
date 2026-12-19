@@ -1,191 +1,114 @@
-# Mini ERP + CRM
+Mini ERP + CRM
 
-A full-stack operations workspace for customer relationship management, product cataloguing, inventory control, work orders, internal transfers, stock movements, and customer challans/reservations.
+A full-stack workspace for managing customers, products, inventory, work orders, internal transfers, stock movements, and customer challans and reservations.
 
-The project is split into a React/Vite frontend and a Node.js/Express API backed by PostgreSQL and Prisma. The API is the source of truth for authentication, authorization, inventory availability, and stock-changing transactions.
+Built with a React/Vite frontend and a Node.js/Express API backed by PostgreSQL and Prisma. The API is the single source of truth for authentication, authorization, and all stock-changing transactions.
 
-## Features
+Features
 
-### CRM and sales
+CRM and Sales
 
-- Customer CRUD with search, pagination, status, type, contact, and business details.
-- Follow-up history with next-follow-up dates and notes.
-- Product catalog with SKU, category, price, warehouse location, and minimum-stock threshold.
-- Challan creation, product-line snapshots, yearly numbering, detail view, and confirmation.
-- Confirmed challans issue stock atomically; drafts do not reserve or deduct inventory.
+Customer management with search, pagination, and follow-up history
+Product catalog with SKU, category, price, and minimum-stock threshold
+Challans with yearly numbering. Confirming a challan deducts stock atomically; drafts do not.
 
-### Operations ERP
+Operations ERP
 
-- Multi-location, multi-batch inventory with physical, reserved, and available quantities.
-- Work-order creation, operations assignment, stock checks, shortage calculation, and status lifecycle: `ASSIGNED -> IN_PROGRESS -> COMPLETED`.
-- Internal transfer lifecycle: `REQUESTED -> DISPATCHED -> RECEIVED`.
-- Stock movement ledger for receipts, issues, adjustments, dispatches, and receipts.
-- Customer reservations that increase reserved quantity without reducing physical stock.
-- Row locking, database constraints, transactions, and idempotency keys for safe concurrent stock operations.
+Multi-location, multi-batch inventory with physical, reserved, and available quantities
+Work orders: ASSIGNED -> IN_PROGRESS -> COMPLETED
+Internal transfers: REQUESTED -> DISPATCHED -> RECEIVED
+Stock movement ledger and customer reservations
+Row locking, transactions, and idempotency keys for safe concurrent stock updates
 
-### Frontend experience
+Frontend
 
-- Responsive desktop/mobile navigation and protected routes.
-- Role-aware actions and pages.
-- Shared Axios API client with JWT attachment, 401 logout handling, 403 messages, cache invalidation, and read prefetching.
-- INR formatting, loading/error states, pagination, retry controls, and workflow confirmations.
+Responsive layout, protected routes, and role-aware pages
+Shared Axios client with JWT handling, caching, and prefetching
+Roles
+Role	Main access
+Admin	Full access, including work orders, transfers, and reservations
+Operations	Inventory adjustments, assigned work orders, and transfers
+Sales	Customers, follow-ups, reservations, and challans
+Warehouse	Inventory and product management
+Accounts	Read-only access to CRM and the movement ledger
 
-## Roles
+Demo accounts (local use only): admin@erp.com / Admin@123, operations@erp.com / Operations@123, sales@erp.com / Sales@123, warehouse@erp.com / Warehouse@123, accounts@erp.com / Accounts@123
 
-| Role | Main access |
-| --- | --- |
-| Admin | Full access; creates and assigns work orders; manages transfers and reservations |
-| Operations | Inventory adjustments, assigned work orders, transfer request/dispatch/receipt |
-| Sales | Inventory visibility, customers, follow-ups, customer orders/reservations, challans |
-| Warehouse | Backward-compatible inventory and product management permissions |
-| Accounts | Read-only access to the existing CRM and movement ledger |
-
-Seeded assessment accounts:
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Admin | `admin@erp.com` | `Admin@123` |
-| Operations | `operations@erp.com` | `Operations@123` |
-| Sales | `sales@erp.com` | `Sales@123` |
-| Warehouse | `warehouse@erp.com` | `Warehouse@123` |
-| Accounts | `accounts@erp.com` | `Accounts@123` |
-
-These credentials are for local/demo use only.
-
-## Architecture
-
-```text
+Architecture
+text
 React 19 + Vite + TypeScript
-        |
-        | Axios / JWT / JSON API
-        v
-Express 5 + TypeScript + Zod validation
-        |
-        | Prisma 7 + pg adapter
-        v
+        |  Axios / JWT / JSON API
+Express 5 + TypeScript + Zod
+        |  Prisma 7 + pg adapter
 PostgreSQL
-```
 
-Important backend rules:
+Key rules
 
-- `available = physical - reserved`.
-- A work order checks availability but does not reserve or consume stock.
-- A requested transfer changes no stock.
-- Dispatch reduces source physical stock; receipt increases destination physical stock once.
-- A reservation increases reserved stock while physical stock stays unchanged.
-- Challan confirmation deducts physical stock and writes `OUT` movements in one transaction.
-- Database checks prevent negative physical/reserved quantities and reserved quantities above physical quantities.
-- Idempotency keys protect stock movements, reservations, and transfer actions from duplicate retries.
+available = physical - reserved
+Work orders and transfer requests do not change stock
+Dispatch reduces source stock; receipt increases destination stock once
+Reservations increase reserved stock only
+Challan confirmation deducts stock and writes OUT movements in one transaction
+Project Structure
+text
+client/   React/Vite app and Playwright tests
+server/   Express/Prisma API, migrations, seed data, and tests
+docs/     API contracts, ER diagram, Postman collection, QA, and demo notes
+Requirements
+Node.js 24+
+PostgreSQL 14+ (or a hosted option such as Neon)
+Google Chrome (for Playwright tests)
+Getting Started
 
-## Repository layout
+1. API
 
-```text
-client/                 React/Vite application
-  src/pages/            Dashboard, CRM, inventory, orders, transfers, and work orders
-  src/services/         API, operations, caching, and prefetch logic
-  tests/                Playwright browser workflows
-server/                 Express/Prisma API
-  src/app.ts            Routes, auth, validation, and error handling
-  src/inventory.ts      Inventory and stock transaction logic
-  prisma/schema.prisma  Database model and constraints
-  prisma/migrations/    Versioned database migrations
-  prisma/seed.ts        Repeatable demo data seed
-  tests/                API, cache, concurrency, and case-study tests
-docs/                   API, ER diagram, Postman, QA, and demo documentation
-```
-
-## Requirements
-
-- Node.js 24+
-- PostgreSQL 14+ or a compatible hosted PostgreSQL database such as Neon
-- Google Chrome for the Playwright suite
-
-## Local setup
-
-### Configure the API
-
-```powershell
-cd D:\mini-erp-crm\server
+powershell
+cd server
 npm ci
 Copy-Item .env.example .env
-```
 
-Set `DATABASE_URL`, `DIRECT_URL` (preferred for Prisma CLI), `JWT_SECRET`, `PORT=5000`, and `CORS_ORIGIN=http://localhost:5173` in `server/.env`. Keep credentials and secrets out of Git.
+In server/.env, set DATABASE_URL, DIRECT_URL, JWT_SECRET, PORT=5000, and CORS_ORIGIN=http://localhost:5173. Then run:
 
-```powershell
+powershell
 npx prisma generate
 npx prisma migrate deploy
 npm run db:seed
 npm run dev
-```
 
-The API runs at `http://localhost:5000`.
+2. Frontend
 
-### Start the frontend
-
-```powershell
-cd D:\mini-erp-crm\client
+powershell
+cd client
 npm ci
 Copy-Item .env.example .env
 npm run dev
-```
 
-The frontend runs at `http://localhost:5173`. `client/.env` should contain `VITE_API_BASE_URL=http://localhost:5000/api` when the API is local.
+Set VITE_API_BASE_URL=http://localhost:5000/api in client/.env. The app runs at http://localhost:5173.
 
-## Useful commands
-
-Backend: `npm run dev`, `npm run build`, `npm start`, `npm run typecheck`, `npm test`, `npm run db:seed`.
-
-Frontend: `npm run dev`, `npm run build`, `npm run preview`, `npm run typecheck`, `npm run test:e2e`.
-
-## API overview
-
-Only `GET /api/health` and `POST /api/auth/login` are public. All other endpoints require `Authorization: Bearer <JWT>`.
-
-| Resource | Endpoints |
-| --- | --- |
-| Auth/health | `GET /api/health`, `POST /api/auth/login` |
-| Customers | `GET/POST /api/customers`, `GET/PUT /api/customers/:id`, `POST /api/customers/:id/followups` |
-| Products | `GET/POST /api/products`, `GET/PUT /api/products/:id` |
-| Stock | `GET/POST /api/stock-movements` |
-| Challans | `GET/POST /api/challans`, `GET /api/challans/:id`, `POST /api/challans/:id/confirm` |
-| Operations | Inventory, work-order, transfer, location, and customer-reservation routes implemented in `server/src/app.ts` and `server/src/inventory.ts` |
-
-List endpoints support pagination and return `data`, `total`, `page`, `limit`, and `totalPages`. IDs are UUIDs. Validation errors return `400`; authentication and permission failures return `401`/`403`; missing records return `404`; business conflicts return `409`.
-
-## Verification
-
-```powershell
+Testing
+powershell
 cd server
-npm run typecheck
-npm run build
-npm test
-npx prisma validate
+npm run typecheck && npm test
 
-cd ..\client
-npm run typecheck
-npm run build
-```
+cd ../client
+npm run typecheck && npm run test:e2e
+API Overview
 
-The browser suite uses disposable test infrastructure and covers role login, inventory movement, transfers, reservations, duplicate actions, forbidden actions, mobile navigation, and console errors:
+Only GET /api/health and POST /api/auth/login are public. All other routes need Authorization: Bearer <JWT>.
 
-```powershell
-cd client
-npm run test:e2e
-```
+Resource	Endpoints
+Customers	/api/customers, /api/customers/:id, /api/customers/:id/followups
+Products	/api/products, /api/products/:id
+Stock	/api/stock-movements
+Challans	/api/challans, /api/challans/:id, /api/challans/:id/confirm
+Operations	Inventory, work-order, transfer, location, and reservation routes
 
-## Documentation
+List endpoints return data, total, page, limit, and totalPages. Errors use 400 (validation), 401/403 (auth), 404 (not found), and 409 (conflict).
 
-- [Backend guide](server/README.md)
-- [Frontend guide](client/README.md)
-- [Case Study 2 backend notes](server/CASE_STUDY_2.md)
-- [API contracts](docs/CASE_STUDY_2_API.md)
-- [ER diagram](docs/CASE_STUDY_2_ER_DIAGRAM.md)
-- [Postman collection](docs/Mini-Operations-ERP.postman_collection.json)
-- [Demo script](docs/CASE_STUDY_2_DEMO_SCRIPT.md)
-- [QA results](docs/CASE_STUDY_2_QA.md)
-- [Live verification notes](docs/LIVE_VERIFICATION_NOTES.md)
+Documentation
 
-## Security notes
+See the docs/ folder for API contracts, the ER diagram, the Postman collection, QA results, and the demo script. Setup details for each app are in server/README.md and client/README.md.
 
-Never commit `.env` files, database credentials, or production JWT secrets. Frontend Vite variables are public and must not contain secrets. Replace all demo credentials before using the application outside local development or assessment use.
+Security
+
+Never commit .env files or secrets, and never put secrets in VITE_ variables. Replace all demo credentials before any use beyond local development.
